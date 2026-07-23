@@ -78,7 +78,12 @@
               </a>
               <span v-else-if="col.type === 'Date'">{{ formatDate(row[col.prop]) }}</span>
               <el-tag v-else-if="col.type === 'List'" size="small" type="info">{{ row[col.prop] || '-' }}</el-tag>
-              <el-tag v-else-if="col.type === 'f_list'" size="small">{{ row[col.prop] || '-' }}</el-tag>
+              <el-tag
+                v-else-if="col.type === 'f_list'"
+                size="small"
+                :type="getStatusType(row[col.prop])"
+                :class="['status-tag', getStatusClass(row[col.prop])]"
+              >{{ row[col.prop] || '-' }}</el-tag>
               <span v-else class="cell-text">{{ row[col.prop] ?? '-' }}</span>
             </template>
           </el-table-column>
@@ -86,30 +91,20 @@
       </template>
     </div>
 
-    <!-- 底部工具栏 -->
-    <div class="table-footer" v-if="selectedNode">
-      <div class="footer-left">
-        <el-button type="primary" size="small" :icon="Search" @click="handleSearch">搜索</el-button>
-        <el-button size="small" :icon="RefreshRight" @click="handleReset">重置</el-button>
-      </div>
-      <div class="footer-right">
-        <el-button size="small" :icon="Download" @click="handleExport" :disabled="!rows.length">
-          {{ t('table.export') }}
-        </el-button>
-        <el-pagination
-          v-if="total > 0"
-          v-model:current-page="currentPage"
-          v-model:page-size="currentPageSize"
-          :page-sizes="[10, 25, 50, 100]"
-          :total="total"
-          :background="true"
-          layout="total, sizes, prev, pager, next, jumper"
-          :pager-count="7"
-          size="small"
-          @size-change="handleSizeChange"
-          @current-change="handlePageChange"
-        />
-      </div>
+    <!-- 底部工具栏：只保留分页 -->
+    <div class="table-footer" v-if="selectedNode && total > 0">
+      <el-pagination
+        v-model:current-page="currentPage"
+        v-model:page-size="currentPageSize"
+        :page-sizes="[10, 25, 50, 100]"
+        :total="total"
+        :background="true"
+        layout="total, sizes, prev, pager, next, jumper"
+        :pager-count="7"
+        size="small"
+        @size-change="handleSizeChange"
+        @current-change="handlePageChange"
+      />
     </div>
   </div>
 </template>
@@ -117,9 +112,8 @@
 <script setup lang="ts">
 import { ref, computed, watch, reactive } from 'vue'
 import { useI18n } from 'vue-i18n'
-import { Download, FolderOpened, DocumentRemove, Link, Search, RefreshRight } from '@element-plus/icons-vue'
+import { FolderOpened, DocumentRemove, Link } from '@element-plus/icons-vue'
 import type { ColumnDef, DataRow, ClassTreeNode } from '@/types'
-import { exportToExcel } from '@/utils/exportExcel'
 
 const { t } = useI18n()
 
@@ -166,6 +160,35 @@ function formatDate(value: unknown): string {
 
 function handleItemClick(row: DataRow, prop: string) { emit('item-click', row, prop) }
 
+// ============================================================
+// 状态颜色映射
+// ============================================================
+
+/** 状态 → Element Plus Tag type */
+const STATUS_TYPE_MAP: Record<string, '' | 'success' | 'warning' | 'danger' | 'info'> = {
+  '新建立': '',
+  '审核中': 'warning',
+  '已发行': 'success',
+  '停用': 'danger',
+}
+
+function getStatusType(value: unknown): '' | 'success' | 'warning' | 'danger' | 'info' {
+  if (typeof value !== 'string') return 'info'
+  return STATUS_TYPE_MAP[value] || 'info'
+}
+
+/** 状态 → 自定义 CSS 类名 */
+function getStatusClass(value: unknown): string {
+  if (typeof value !== 'string') return ''
+  const classMap: Record<string, string> = {
+    '新建立': 'status-new',
+    '审核中': 'status-reviewing',
+    '已发行': 'status-published',
+    '停用': 'status-disabled',
+  }
+  return classMap[value] || ''
+}
+
 function handleSearch() {
   const nonEmpty: Record<string, string> = {}
   for (const [k, v] of Object.entries(filterValues)) {
@@ -183,11 +206,6 @@ function handleReset() {
 
 function handlePageChange(page: number) { currentPage.value = page; emit('page-change', page) }
 function handleSizeChange(size: number) { currentPageSize.value = size; currentPage.value = 1; emit('size-change', size) }
-
-function handleExport() {
-  const exportCols = props.columns.map(c => ({ label: c.label, prop: c.prop }))
-  exportToExcel(`分类数据_${new Date().toISOString().slice(0, 10)}`, exportCols, props.rows as Record<string, unknown>[])
-}
 </script>
 
 <style scoped lang="scss">
@@ -275,8 +293,7 @@ function handleExport() {
 /* ---- 底部工具栏 ---- */
 .table-footer {
   display: flex;
-  align-items: center;
-  justify-content: space-between;
+  justify-content: flex-end;
   padding-top: var(--sc-spacing-md);
   border-top: 1px solid var(--sc-border-light);
   margin-top: var(--sc-spacing-sm);
@@ -316,4 +333,37 @@ function handleExport() {
   &:hover { color: #0891b2; text-decoration: underline; }
 }
 .cell-text { font-size: var(--sc-font-sm); color: var(--sc-text-primary); }
+
+/* ---- Status tags ---- */
+.status-tag {
+  font-weight: 500;
+}
+
+/* 新建立 - 蓝色 */
+.status-new {
+  --el-tag-bg-color: #eff6ff;
+  --el-tag-border-color: #bfdbfe;
+  --el-tag-text-color: #2563eb;
+}
+
+/* 审核中 - 橙色 */
+.status-reviewing {
+  --el-tag-bg-color: #fffbeb;
+  --el-tag-border-color: #fde68a;
+  --el-tag-text-color: #d97706;
+}
+
+/* 已发行 - 绿色 */
+.status-published {
+  --el-tag-bg-color: #f0fdf4;
+  --el-tag-border-color: #bbf7d0;
+  --el-tag-text-color: #16a34a;
+}
+
+/* 停用 - 红色 */
+.status-disabled {
+  --el-tag-bg-color: #fef2f2;
+  --el-tag-border-color: #fecaca;
+  --el-tag-text-color: #dc2626;
+}
 </style>

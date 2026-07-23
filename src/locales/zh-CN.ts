@@ -29,9 +29,9 @@ export default {
     number: '数字',
   },
   status: {
-    draft: '草稿',
-    review: '审核中',
-    published: '已发布',
-    archived: '已归档',
+    new: '新建立',
+    reviewing: '审核中',
+    published: '已发行',
+    disabled: '停用',
   },
 }

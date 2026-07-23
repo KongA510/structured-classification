@@ -128,7 +128,7 @@ function generateMockColumns(itemTypes: string[]): ColumnDef[] {
 // 模拟数据行
 // ============================================================
 
-const STATUS_OPTIONS = ['草稿', '审核中', '已发布', '已归档']
+const STATUS_OPTIONS = ['新建立', '审核中', '已发行', '停用']
 const CATEGORY_OPTIONS = ['A类', 'B类', 'C类', '紧急']
 const CREATOR_NAMES = ['张三', '李四', '王五', '赵六', '陈七', '刘八']
 const VERSIONS = ['1.0', '1.1', '2.0', '2.1', '3.0']
