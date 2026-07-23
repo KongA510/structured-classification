@@ -17,6 +17,29 @@
       </template>
 
       <template v-else>
+        <!-- 搜索栏：与表格列宽对齐 -->
+        <div class="search-bar">
+          <div class="search-bar-inner" ref="searchBarInner">
+            <span class="search-slot" :style="{ width: '52px', flexShrink: '0' }"></span>
+            <span
+              v-for="col in columns"
+              :key="col.prop"
+              class="search-slot"
+              :style="{ width: (col.width || 150) + 'px', flexShrink: '0' }"
+            >
+              <el-input
+                v-model="filterValues[col.prop]"
+                :placeholder="col.label"
+                size="small"
+                class="search-input"
+                clearable
+                @keyup.enter="handleSearch"
+              />
+            </span>
+          </div>
+        </div>
+
+        <!-- 数据表格 -->
         <el-table
           ref="tableRef"
           :data="rows"
@@ -27,92 +50,35 @@
           size="small"
           :header-cell-style="headerCellStyle"
         >
-          <!-- 冻结列：序号 -->
           <el-table-column
             type="index"
             :label="'#'"
             width="52"
             fixed="left"
             align="center"
-          >
-            <template #header>
-              <div class="column-header">
-                <span>#</span>
-                <span class="column-search-placeholder"></span>
-              </div>
-            </template>
-          </el-table-column>
+          />
 
-          <!-- 动态列 -->
           <el-table-column
             v-for="(col, idx) in columns"
             :key="col.prop"
             :prop="col.prop"
+            :label="col.label"
             :width="col.width || 150"
             :min-width="col.type === 'Item' ? 160 : col.width || 120"
             :fixed="idx < 2 ? true : false"
             :show-overflow-tooltip="col.type !== 'Date' && col.type !== 'List' && col.type !== 'f_list'"
           >
-            <template #header>
-              <div class="column-header">
-                <span>{{ col.label }}</span>
-                <el-input
-                  v-model="filterValues[col.prop]"
-                  :placeholder="col.label"
-                  size="small"
-                  class="column-search"
-                  clearable
-                  @keyup.enter="handleSearch"
-                />
-              </div>
-            </template>
             <template #default="{ row }">
-              <!-- Item 类型：超链接样式 -->
-              <span
-                v-if="col.type === 'Item'"
-                class="item-link"
-                @click="handleItemClick(row, col.prop)"
-              >
+              <span v-if="col.type === 'Item'" class="item-link" @click="handleItemClick(row, col.prop)">
                 {{ row[col.prop] || '-' }}
               </span>
-
-              <!-- Link 类型 -->
-              <a
-                v-else-if="col.type === 'Link'"
-                :href="String(row[col.prop] || '#')"
-                target="_blank"
-                class="external-link"
-                @click.stop
-              >
+              <a v-else-if="col.type === 'Link'" :href="String(row[col.prop] || '#')" target="_blank" class="external-link" @click.stop>
                 <el-icon :size="13"><Link /></el-icon>
                 <span>打开</span>
               </a>
-
-              <!-- Date 类型 -->
-              <span v-else-if="col.type === 'Date'">
-                {{ formatDate(row[col.prop]) }}
-              </span>
-
-              <!-- List / f_list 类型 -->
-              <el-tag
-                v-else-if="col.type === 'List'"
-                size="small"
-                type="info"
-                class="list-tag"
-              >
-                {{ row[col.prop] || '-' }}
-              </el-tag>
-
-              <el-tag
-                v-else-if="col.type === 'f_list'"
-                size="small"
-                type=""
-                class="flist-tag"
-              >
-                {{ row[col.prop] || '-' }}
-              </el-tag>
-
-              <!-- 默认文本 -->
+              <span v-else-if="col.type === 'Date'">{{ formatDate(row[col.prop]) }}</span>
+              <el-tag v-else-if="col.type === 'List'" size="small" type="info">{{ row[col.prop] || '-' }}</el-tag>
+              <el-tag v-else-if="col.type === 'f_list'" size="small">{{ row[col.prop] || '-' }}</el-tag>
               <span v-else class="cell-text">{{ row[col.prop] ?? '-' }}</span>
             </template>
           </el-table-column>
@@ -120,23 +86,14 @@
       </template>
     </div>
 
-    <!-- 底部工具栏：搜索按钮 + 导出 + 分页 -->
+    <!-- 底部工具栏 -->
     <div class="table-footer" v-if="selectedNode">
       <div class="footer-left">
-        <el-button type="primary" size="small" :icon="Search" @click="handleSearch">
-          搜索
-        </el-button>
-        <el-button size="small" :icon="RefreshRight" @click="handleReset">
-          重置
-        </el-button>
+        <el-button type="primary" size="small" :icon="Search" @click="handleSearch">搜索</el-button>
+        <el-button size="small" :icon="RefreshRight" @click="handleReset">重置</el-button>
       </div>
       <div class="footer-right">
-        <el-button
-          size="small"
-          :icon="Download"
-          @click="handleExport"
-          :disabled="!rows.length"
-        >
+        <el-button size="small" :icon="Download" @click="handleExport" :disabled="!rows.length">
           {{ t('table.export') }}
         </el-button>
         <el-pagination
@@ -160,14 +117,7 @@
 <script setup lang="ts">
 import { ref, computed, watch, reactive } from 'vue'
 import { useI18n } from 'vue-i18n'
-import {
-  Download,
-  FolderOpened,
-  DocumentRemove,
-  Link,
-  Search,
-  RefreshRight,
-} from '@element-plus/icons-vue'
+import { Download, FolderOpened, DocumentRemove, Link, Search, RefreshRight } from '@element-plus/icons-vue'
 import type { ColumnDef, DataRow, ClassTreeNode } from '@/types'
 import { exportToExcel } from '@/utils/exportExcel'
 
@@ -189,48 +139,32 @@ const emit = defineEmits<{
 }>()
 
 const tableRef = ref()
+const searchBarInner = ref<HTMLElement>()
 const currentPage = ref(1)
 const currentPageSize = ref(10)
 const filterValues = reactive<Record<string, string>>({})
 
-const hasActiveFilters = computed(() => {
-  return Object.values(filterValues).some(v => v && v.trim())
-})
-
-watch(
-  () => props.selectedNode,
-  () => {
-    currentPage.value = 1
-    for (const key of Object.keys(filterValues)) {
-      delete filterValues[key]
-    }
-  },
+const hasActiveFilters = computed(() =>
+  Object.values(filterValues).some(v => v && v.trim()),
 )
 
-const headerCellStyle = {
-  background: '#f8fafc',
-  color: '#475569',
-  fontWeight: '600',
-  fontSize: '13px',
-}
+watch(() => props.selectedNode, () => {
+  currentPage.value = 1
+  for (const key of Object.keys(filterValues)) delete filterValues[key]
+})
+
+const headerCellStyle = { background: '#f8fafc', color: '#475569', fontWeight: '600', fontSize: '13px' }
 
 function formatDate(value: unknown): string {
   if (!value) return '-'
   try {
     const d = new Date(value as string | number)
     if (isNaN(d.getTime())) return String(value)
-    const y = d.getFullYear()
-    const m = String(d.getMonth() + 1).padStart(2, '0')
-    const day = String(d.getDate()).padStart(2, '0')
-    return `${y}/${m}/${day}`
-  } catch {
-    return String(value)
-  }
+    return `${d.getFullYear()}/${String(d.getMonth() + 1).padStart(2, '0')}/${String(d.getDate()).padStart(2, '0')}`
+  } catch { return String(value) }
 }
 
-function handleItemClick(row: DataRow, prop: string) {
-  emit('item-click', row, prop)
-}
+function handleItemClick(row: DataRow, prop: string) { emit('item-click', row, prop) }
 
 function handleSearch() {
   const nonEmpty: Record<string, string> = {}
@@ -242,31 +176,17 @@ function handleSearch() {
 }
 
 function handleReset() {
-  for (const key of Object.keys(filterValues)) {
-    delete filterValues[key]
-  }
+  for (const key of Object.keys(filterValues)) delete filterValues[key]
   currentPage.value = 1
   emit('filter-change', {})
 }
 
-function handlePageChange(page: number) {
-  currentPage.value = page
-  emit('page-change', page)
-}
-
-function handleSizeChange(size: number) {
-  currentPageSize.value = size
-  currentPage.value = 1
-  emit('size-change', size)
-}
+function handlePageChange(page: number) { currentPage.value = page; emit('page-change', page) }
+function handleSizeChange(size: number) { currentPageSize.value = size; currentPage.value = 1; emit('size-change', size) }
 
 function handleExport() {
-  const exportCols = props.columns.map((c) => ({
-    label: c.label,
-    prop: c.prop,
-  }))
-  const filename = `分类数据_${new Date().toISOString().slice(0, 10)}`
-  exportToExcel(filename, exportCols, props.rows as Record<string, unknown>[])
+  const exportCols = props.columns.map(c => ({ label: c.label, prop: c.prop }))
+  exportToExcel(`分类数据_${new Date().toISOString().slice(0, 10)}`, exportCols, props.rows as Record<string, unknown>[])
 }
 </script>
 
@@ -282,48 +202,74 @@ function handleExport() {
 
 .table-content {
   flex: 1;
-  overflow: auto;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
   min-height: 0;
 }
 
-/* ---- 列头搜索框 ---- */
-.column-header {
+/* ---- 搜索栏 ---- */
+.search-bar {
+  overflow-x: auto;
+  overflow-y: hidden;
+  flex-shrink: 0;
+  border: 1px solid var(--sc-border);
+  border-bottom: none;
+  border-radius: var(--sc-radius) var(--sc-radius) 0 0;
+  background: #fafbfc;
+
+  // 隐藏滚动条
+  &::-webkit-scrollbar { height: 0; }
+}
+
+.search-bar-inner {
   display: flex;
-  flex-direction: column;
-  gap: 6px;
-  padding: 2px 0;
+  align-items: center;
+  padding: 8px 0;
+  min-width: max-content;
+}
 
-  .column-search {
-    width: 100%;
+.search-slot {
+  display: flex;
+  align-items: center;
+  padding: 0 8px;
+  box-sizing: border-box;
+}
 
-    :deep(.el-input__wrapper) {
-      background: #f1f5f9;
-      border-radius: 4px;
-      box-shadow: none;
-      font-weight: 400;
+.search-input {
+  width: 100%;
 
-      &:hover {
-        background: #e2e8f0;
-      }
+  :deep(.el-input__wrapper) {
+    background: #ffffff;
+    border-radius: 4px;
+    box-shadow: 0 0 0 1px var(--sc-border);
+    font-weight: 400;
 
-      &.is-focus {
-        background: #ffffff;
-        box-shadow: 0 0 0 1px var(--sc-primary) inset;
-      }
+    &:hover {
+      box-shadow: 0 0 0 1px #94a3b8;
     }
 
-    :deep(.el-input__inner) {
+    &.is-focus {
+      box-shadow: 0 0 0 1px var(--sc-primary);
+    }
+  }
+
+  :deep(.el-input__inner) {
+    font-size: 12px;
+    &::placeholder {
+      color: #94a3b8;
       font-size: 12px;
-      &::placeholder {
-        color: #94a3b8;
-        font-size: 12px;
-      }
     }
   }
 }
 
-.column-search-placeholder {
-  height: 24px;
+/* ---- 表格滚动同步 ---- */
+:deep(.el-table) {
+  border-radius: 0 0 var(--sc-radius) var(--sc-radius);
+}
+
+:deep(.el-table__header-wrapper) {
+  border-radius: 0;
 }
 
 /* ---- 底部工具栏 ---- */
@@ -351,7 +297,7 @@ function handleExport() {
   flex-shrink: 0;
 }
 
-/* ---- Empty state ---- */
+/* ---- Empty ---- */
 .empty-state {
   display: flex;
   flex-direction: column;
@@ -359,47 +305,15 @@ function handleExport() {
   justify-content: center;
   height: 300px;
   gap: var(--sc-spacing);
-
-  .empty-text {
-    font-size: var(--sc-font-md);
-    color: var(--sc-text-muted);
-  }
+  .empty-text { font-size: var(--sc-font-md); color: var(--sc-text-muted); }
 }
 
-/* ---- Column type styles ---- */
-.item-link {
-  color: var(--sc-primary);
-  cursor: pointer;
-  font-weight: 500;
-  transition: color var(--sc-transition);
-
-  &:hover {
-    color: var(--sc-primary-dark);
-    text-decoration: underline;
-  }
+/* ---- Types ---- */
+.item-link { color: var(--sc-primary); cursor: pointer; font-weight: 500;
+  &:hover { color: var(--sc-primary-dark); text-decoration: underline; }
 }
-
-.external-link {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  color: var(--sc-accent);
-  font-size: var(--sc-font-sm);
-  cursor: pointer;
-
-  &:hover {
-    color: #0891b2;
-    text-decoration: underline;
-  }
+.external-link { display: inline-flex; align-items: center; gap: 4px; color: var(--sc-accent); font-size: var(--sc-font-sm);
+  &:hover { color: #0891b2; text-decoration: underline; }
 }
-
-.list-tag,
-.flist-tag {
-  font-size: var(--sc-font-xs);
-}
-
-.cell-text {
-  font-size: var(--sc-font-sm);
-  color: var(--sc-text-primary);
-}
+.cell-text { font-size: var(--sc-font-sm); color: var(--sc-text-primary); }
 </style>
