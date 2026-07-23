@@ -2,7 +2,7 @@
  * 分类查询核心逻辑 composable
  * 管理左侧树 → 右侧表格的完整数据流
  */
-import { ref, reactive, watch } from 'vue'
+import { ref } from 'vue'
 import type {
   ClassTreeNode,
   ColumnDef,
@@ -11,6 +11,20 @@ import type {
 } from '@/types'
 import { getColumnsByItemType, searchClassificationData } from '@/api'
 import { collectLeafItemTypes } from '@/utils/xmlParser'
+
+/**
+ * 递归收集节点下所有叶子 itemType（穿透所有 children 层级，包含整个子树）
+ */
+function collectAllLeafItemTypes(node: ClassTreeNode): string[] {
+  if (!node.children || node.children.length === 0) {
+    return node.itemType ? [node.itemType] : []
+  }
+  const types: string[] = []
+  for (const child of node.children) {
+    types.push(...collectAllLeafItemTypes(child))
+  }
+  return [...new Set(types)]
+}
 
 export function useClassification() {
   // ============================================================
@@ -41,10 +55,15 @@ export function useClassification() {
     currentNode.value = node
     currentPage.value = 1
     currentFilters.value = {}
-    currentItemTypes.value = collectLeafItemTypes(node)
+
+    // "显示全部"：使用整棵树所有叶子 itemType
+    if (node.id === '__show_all__') {
+      currentItemTypes.value = collectAllLeafItemTypes(node)
+    } else {
+      currentItemTypes.value = collectLeafItemTypes(node)
+    }
 
     if (currentItemTypes.value.length === 0) {
-      // 非叶子节点可能没有直接的 itemType，收集子孙节点的
       columns.value = []
       rows.value = []
       total.value = 0

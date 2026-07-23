@@ -29,13 +29,16 @@
       >
         <template #default="{ node, data }">
           <span class="tree-node-label">
-            <el-icon :size="14" color="#94a3b8" v-if="!data.children">
+            <el-icon :size="14" color="#2563eb" v-if="data.id === '__show_all__'">
+              <Collection />
+            </el-icon>
+            <el-icon :size="14" color="#94a3b8" v-else-if="!data.children">
               <Document />
             </el-icon>
             <el-icon :size="14" color="#64748b" v-else>
               <Folder />
             </el-icon>
-            <span class="node-name">{{ node.label }}</span>
+            <span class="node-name" :class="{ 'all-node': data.id === '__show_all__' }">{{ node.label }}</span>
           </span>
         </template>
       </el-tree>
@@ -47,7 +50,7 @@
 import { ref, watch, nextTick, onMounted } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { ElTree, ElMessage } from 'element-plus'
-import { Search, FolderOpened, Folder, Document } from '@element-plus/icons-vue'
+import { Search, FolderOpened, Folder, Document, Collection } from '@element-plus/icons-vue'
 import type { ClassTreeNode } from '@/types'
 import {
   parseClassXml,
@@ -74,6 +77,7 @@ const emit = defineEmits<{
 const treeRef = ref<InstanceType<typeof ElTree>>()
 const treeData = ref<ClassTreeNode[]>([])
 const filterText = ref('')
+const allLeafIdsRef = ref<string[]>([])
 
 const treeProps = {
   children: 'children',
@@ -111,6 +115,7 @@ async function initTree() {
     for (const node of nodes) {
       collectLeafIds(node)
     }
+    allLeafIdsRef.value = allLeafIds
 
     // 3. 获取 ItemType 映射
     const idToItemType = await getItemTypeMappings(allLeafIds)
@@ -120,20 +125,34 @@ async function initTree() {
       injectItemTypes(node, idToItemType)
     }
 
-    treeData.value = nodes
+    // 5. 收集所有叶子 itemType（供"显示全部"使用）
+    const allLeafItemTypes: string[] = []
+    for (const leafId of allLeafIds) {
+      if (idToItemType[leafId]) {
+        allLeafItemTypes.push(idToItemType[leafId])
+      }
+    }
+
+    // 6. 在顶部添加"显示全部"虚拟根节点（内嵌所有子节点 + itemType 指向全部）
+    const showAllNode: ClassTreeNode = {
+      id: '__show_all__',
+      name: '显示全部',
+      itemType: '__all__',
+      children: [...nodes], // 内嵌整棵树，方便 el-tree 渲染层级
+    }
+    // 强制让 showAllNode 的行为像叶子节点一样能收集 allLeafItemTypes：
+    // 但这里 children 仅用于展示树结构；点击时的数据查询通过特殊处理
+    treeData.value = [showAllNode]
 
     // 缓存
     if (nodes.length > 0) {
-      setCachedTree(nodes[0])
+      setCachedTree(showAllNode)
     }
 
-    // 默认选中第一个节点
+    // 默认展开第一层（显示全部 → 一级分类）
     await nextTick()
     if (treeData.value.length > 0) {
-      // 默认展开第一层
-      if (treeData.value[0].children) {
-        // 简单展开第一层
-      }
+      // 不默认选中，让用户主动点击
     }
   } catch (err) {
     console.error('初始化分类树失败:', err)
@@ -147,6 +166,13 @@ function filterNode(value: string, data: ClassTreeNode): boolean {
 }
 
 function handleNodeClick(node: ClassTreeNode) {
+  // "显示全部"：收集整棵树所有叶子节点的 ID
+  if (node.id === '__show_all__') {
+    // 递归收集子孙中所有叶子节点 ID（跳过 showAllNode 自身 ID）
+    const allIds = allLeafIdsRef.value
+    emit('node-click', node, allIds)
+    return
+  }
   const descendantIds = collectDescendantIds(node)
   emit('node-click', node, descendantIds)
 }
