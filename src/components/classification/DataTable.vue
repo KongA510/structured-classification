@@ -1,24 +1,5 @@
 <template>
   <div class="data-table-container">
-    <!-- 列头搜索栏 -->
-    <div class="table-toolbar">
-      <SearchFilters
-        :columns="columns"
-        @change="handleFilterChange"
-      />
-      <div class="toolbar-actions">
-        <el-button
-          type="primary"
-          size="small"
-          :icon="Download"
-          @click="handleExport"
-          :disabled="!rows.length"
-        >
-          {{ t('table.export') }}
-        </el-button>
-      </div>
-    </div>
-
     <!-- 数据表格 -->
     <div class="table-content" v-loading="loading">
       <template v-if="!selectedNode">
@@ -28,7 +9,7 @@
         </div>
       </template>
 
-      <template v-else-if="!loading && rows.length === 0">
+      <template v-else-if="!loading && rows.length === 0 && !hasActiveFilters">
         <div class="empty-state">
           <el-icon :size="48" color="#cbd5e1"><DocumentRemove /></el-icon>
           <p class="empty-text">{{ t('table.noData') }}</p>
@@ -45,7 +26,6 @@
           row-key="id"
           size="small"
           :header-cell-style="headerCellStyle"
-          @sort-change="() => {}"
         >
           <!-- 冻结列：序号 -->
           <el-table-column
@@ -61,14 +41,26 @@
             v-for="(col, idx) in columns"
             :key="col.prop"
             :prop="col.prop"
-            :label="col.label"
             :width="col.width || 150"
             :min-width="col.type === 'Item' ? 160 : col.width || 120"
             :fixed="idx < 2 ? true : false"
             :show-overflow-tooltip="col.type !== 'Date' && col.type !== 'List' && col.type !== 'f_list'"
           >
+            <template #header>
+              <div class="column-header">
+                <span>{{ col.label }}</span>
+                <el-input
+                  v-model="filterValues[col.prop]"
+                  :placeholder="col.label"
+                  size="small"
+                  class="column-search"
+                  clearable
+                  @keyup.enter="handleSearch"
+                />
+              </div>
+            </template>
             <template #default="{ row }">
-              <!-- Item 类型：超链接样式，点击预留方法 -->
+              <!-- Item 类型：超链接样式 -->
               <span
                 v-if="col.type === 'Item'"
                 class="item-link"
@@ -77,7 +69,7 @@
                 {{ row[col.prop] || '-' }}
               </span>
 
-              <!-- Link 类型：外部超链接 -->
+              <!-- Link 类型 -->
               <a
                 v-else-if="col.type === 'Link'"
                 :href="String(row[col.prop] || '#')"
@@ -89,14 +81,12 @@
                 <span>打开</span>
               </a>
 
-              <!-- Date 类型：格式化 yyyy/MM/dd -->
-              <span
-                v-else-if="col.type === 'Date'"
-              >
+              <!-- Date 类型 -->
+              <span v-else-if="col.type === 'Date'">
                 {{ formatDate(row[col.prop]) }}
               </span>
 
-              <!-- List 类型：标签展示 -->
+              <!-- List / f_list 类型 -->
               <el-tag
                 v-else-if="col.type === 'List'"
                 size="small"
@@ -106,62 +96,75 @@
                 {{ row[col.prop] || '-' }}
               </el-tag>
 
-              <!-- f_list 类型：标签展示（预留区分） -->
               <el-tag
                 v-else-if="col.type === 'f_list'"
                 size="small"
-                type="info"
+                type=""
                 class="flist-tag"
               >
                 {{ row[col.prop] || '-' }}
               </el-tag>
 
-              <!-- 默认：纯文本 -->
-              <span v-else class="cell-text">
-                {{ row[col.prop] ?? '-' }}
-              </span>
+              <!-- 默认文本 -->
+              <span v-else class="cell-text">{{ row[col.prop] ?? '-' }}</span>
             </template>
           </el-table-column>
         </el-table>
       </template>
     </div>
 
-    <!-- 分页 -->
-    <div class="table-pagination" v-if="selectedNode && total > 0">
-      <el-pagination
-        v-model:current-page="currentPage"
-        v-model:page-size="currentPageSize"
-        :page-sizes="[10, 25, 50, 100]"
-        :total="total"
-        :background="true"
-        layout="total, sizes, prev, pager, next, jumper"
-        :pager-count="7"
-        size="small"
-        @size-change="handleSizeChange"
-        @current-change="handlePageChange"
-      />
+    <!-- 底部工具栏：搜索按钮 + 导出 + 分页 -->
+    <div class="table-footer" v-if="selectedNode">
+      <div class="footer-left">
+        <el-button type="primary" size="small" :icon="Search" @click="handleSearch">
+          搜索
+        </el-button>
+        <el-button size="small" :icon="RefreshRight" @click="handleReset">
+          重置
+        </el-button>
+      </div>
+      <div class="footer-right">
+        <el-button
+          size="small"
+          :icon="Download"
+          @click="handleExport"
+          :disabled="!rows.length"
+        >
+          {{ t('table.export') }}
+        </el-button>
+        <el-pagination
+          v-if="total > 0"
+          v-model:current-page="currentPage"
+          v-model:page-size="currentPageSize"
+          :page-sizes="[10, 25, 50, 100]"
+          :total="total"
+          :background="true"
+          layout="total, sizes, prev, pager, next, jumper"
+          :pager-count="7"
+          size="small"
+          @size-change="handleSizeChange"
+          @current-change="handlePageChange"
+        />
+      </div>
     </div>
   </div>
 </template>
 
 <script setup lang="ts">
-import { ref, computed, watch } from 'vue'
+import { ref, computed, watch, reactive } from 'vue'
 import { useI18n } from 'vue-i18n'
 import {
   Download,
   FolderOpened,
   DocumentRemove,
   Link,
+  Search,
+  RefreshRight,
 } from '@element-plus/icons-vue'
 import type { ColumnDef, DataRow, ClassTreeNode } from '@/types'
 import { exportToExcel } from '@/utils/exportExcel'
-import SearchFilters from './SearchFilters.vue'
 
 const { t } = useI18n()
-
-// ============================================================
-// Props & Emits
-// ============================================================
 
 const props = defineProps<{
   columns: ColumnDef[]
@@ -178,39 +181,31 @@ const emit = defineEmits<{
   (e: 'item-click', row: DataRow, prop: string): void
 }>()
 
-// ============================================================
-// State
-// ============================================================
-
 const tableRef = ref()
 const currentPage = ref(1)
 const currentPageSize = ref(10)
-const currentFilters = ref<Record<string, string>>({})
+const filterValues = reactive<Record<string, string>>({})
 
-// 监听外部 pagination 状态重置
+const hasActiveFilters = computed(() => {
+  return Object.values(filterValues).some(v => v && v.trim())
+})
+
 watch(
   () => props.selectedNode,
   () => {
     currentPage.value = 1
-    currentFilters.value = {}
+    for (const key of Object.keys(filterValues)) {
+      delete filterValues[key]
+    }
   },
 )
-
-// ============================================================
-// Computed
-// ============================================================
 
 const headerCellStyle = {
   background: '#f8fafc',
   color: '#475569',
   fontWeight: '600',
   fontSize: '13px',
-  height: '44px',
 }
-
-// ============================================================
-// Column type rendering helpers
-// ============================================================
 
 function formatDate(value: unknown): string {
   if (!value) return '-'
@@ -227,24 +222,25 @@ function formatDate(value: unknown): string {
 }
 
 function handleItemClick(row: DataRow, prop: string) {
-  // 预留方法：点击 Item 类型列
-  // 后续自行维护 openItem(row, prop)
   emit('item-click', row, prop)
 }
 
-// ============================================================
-// Filters
-// ============================================================
-
-function handleFilterChange(filters: Record<string, string>) {
-  currentFilters.value = filters
+function handleSearch() {
+  const nonEmpty: Record<string, string> = {}
+  for (const [k, v] of Object.entries(filterValues)) {
+    if (v && v.trim()) nonEmpty[k] = v.trim()
+  }
   currentPage.value = 1
-  emit('filter-change', filters)
+  emit('filter-change', nonEmpty)
 }
 
-// ============================================================
-// Pagination
-// ============================================================
+function handleReset() {
+  for (const key of Object.keys(filterValues)) {
+    delete filterValues[key]
+  }
+  currentPage.value = 1
+  emit('filter-change', {})
+}
 
 function handlePageChange(page: number) {
   currentPage.value = page
@@ -256,10 +252,6 @@ function handleSizeChange(size: number) {
   currentPage.value = 1
   emit('size-change', size)
 }
-
-// ============================================================
-// Export
-// ============================================================
 
 function handleExport() {
   const exportCols = props.columns.map((c) => ({
@@ -278,21 +270,7 @@ function handleExport() {
   height: 100%;
   padding: var(--sc-spacing-md);
   gap: 0;
-}
-
-.table-toolbar {
-  display: flex;
-  align-items: flex-end;
-  justify-content: space-between;
-  gap: var(--sc-spacing);
-  flex-shrink: 0;
-}
-
-.toolbar-actions {
-  display: flex;
-  gap: var(--sc-spacing-sm);
-  flex-shrink: 0;
-  padding-bottom: var(--sc-spacing-sm);
+  overflow: hidden;
 }
 
 .table-content {
@@ -301,6 +279,68 @@ function handleExport() {
   min-height: 0;
 }
 
+/* ---- 列头搜索框 ---- */
+.column-header {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 2px 0;
+
+  .column-search {
+    width: 100%;
+
+    :deep(.el-input__wrapper) {
+      background: #f1f5f9;
+      border-radius: 4px;
+      box-shadow: none;
+      font-weight: 400;
+
+      &:hover {
+        background: #e2e8f0;
+      }
+
+      &.is-focus {
+        background: #ffffff;
+        box-shadow: 0 0 0 1px var(--sc-primary) inset;
+      }
+    }
+
+    :deep(.el-input__inner) {
+      font-size: 12px;
+      &::placeholder {
+        color: #94a3b8;
+        font-size: 12px;
+      }
+    }
+  }
+}
+
+/* ---- 底部工具栏 ---- */
+.table-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding-top: var(--sc-spacing-md);
+  border-top: 1px solid var(--sc-border-light);
+  margin-top: var(--sc-spacing-sm);
+  flex-shrink: 0;
+  gap: var(--sc-spacing);
+}
+
+.footer-left {
+  display: flex;
+  gap: var(--sc-spacing-sm);
+  flex-shrink: 0;
+}
+
+.footer-right {
+  display: flex;
+  align-items: center;
+  gap: var(--sc-spacing);
+  flex-shrink: 0;
+}
+
+/* ---- Empty state ---- */
 .empty-state {
   display: flex;
   flex-direction: column;
@@ -316,7 +356,6 @@ function handleExport() {
 }
 
 /* ---- Column type styles ---- */
-
 .item-link {
   color: var(--sc-primary);
   cursor: pointer;
@@ -343,10 +382,7 @@ function handleExport() {
   }
 }
 
-.list-tag {
-  font-size: var(--sc-font-xs);
-}
-
+.list-tag,
 .flist-tag {
   font-size: var(--sc-font-xs);
 }
@@ -354,15 +390,5 @@ function handleExport() {
 .cell-text {
   font-size: var(--sc-font-sm);
   color: var(--sc-text-primary);
-}
-
-/* ---- Pagination ---- */
-.table-pagination {
-  display: flex;
-  justify-content: flex-end;
-  padding: var(--sc-spacing-md) 0 0;
-  flex-shrink: 0;
-  border-top: 1px solid var(--sc-border-light);
-  margin-top: var(--sc-spacing-sm);
 }
 </style>
