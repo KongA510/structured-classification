@@ -129,6 +129,7 @@ export function useClassification() {
     currentPageSize,
     currentFilters,
     loading,
+    currentItemTypes,
     // methods
     handleNodeClick,
     handlePageChange,

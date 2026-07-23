@@ -100,7 +100,7 @@
               <el-tag
                 v-else-if="col.type === 'List'"
                 size="small"
-                type=""
+                type="info"
                 class="list-tag"
               >
                 {{ row[col.prop] || '-' }}

@@ -20,7 +20,7 @@
         ref="treeRef"
         :data="treeData"
         :props="treeProps"
-        :filter-node-method="filterNode"
+        :filter-node-method="filterNode as any"
         :highlight-current="true"
         :expand-on-click-node="true"
         :default-expand-all="false"

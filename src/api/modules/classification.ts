@@ -5,8 +5,8 @@ import type {
   PageResult,
   DataRow,
 } from '@/types'
-import { callArasMethod } from './client'
-import { ARAS_METHODS } from './methods'
+import { callArasMethod } from '../client'
+import { ARAS_METHODS } from '../methods'
 
 /**
  * 根据分类 XML 树获取各节点的 ItemType 映射。
