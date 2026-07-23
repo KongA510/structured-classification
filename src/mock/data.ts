@@ -51,7 +51,11 @@ export function mockDispatch(
 
     case 'IC_getColumnsByItemType': {
       const itemTypes = payload.itemTypes as string[]
-      return generateMockColumns(itemTypes)
+      // "显示全部"使用全量列定义，其他情况按 itemType 生成列
+      const base = itemTypes.length > 10
+        ? BASE_COLUMNS
+        : generateMockColumns(itemTypes)
+      return base
     }
 
     case 'IC_searchClassificationData': {
