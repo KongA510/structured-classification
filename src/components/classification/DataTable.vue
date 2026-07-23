@@ -78,7 +78,12 @@
               </a>
               <span v-else-if="col.type === 'Date'">{{ formatDate(row[col.prop]) }}</span>
               <el-tag v-else-if="col.type === 'List'" size="small" type="info">{{ row[col.prop] || '-' }}</el-tag>
-              <el-tag v-else-if="col.type === 'f_list'" size="small">{{ row[col.prop] || '-' }}</el-tag>
+              <el-tag
+                v-else-if="col.type === 'f_list'"
+                size="small"
+                :type="getStatusType(row[col.prop])"
+                :class="['status-tag', getStatusClass(row[col.prop])]"
+              >{{ row[col.prop] || '-' }}</el-tag>
               <span v-else class="cell-text">{{ row[col.prop] ?? '-' }}</span>
             </template>
           </el-table-column>
@@ -154,6 +159,35 @@ function formatDate(value: unknown): string {
 }
 
 function handleItemClick(row: DataRow, prop: string) { emit('item-click', row, prop) }
+
+// ============================================================
+// 状态颜色映射
+// ============================================================
+
+/** 状态 → Element Plus Tag type */
+const STATUS_TYPE_MAP: Record<string, '' | 'success' | 'warning' | 'danger' | 'info'> = {
+  '新建立': '',
+  '审核中': 'warning',
+  '已发行': 'success',
+  '停用': 'danger',
+}
+
+function getStatusType(value: unknown): '' | 'success' | 'warning' | 'danger' | 'info' {
+  if (typeof value !== 'string') return 'info'
+  return STATUS_TYPE_MAP[value] || 'info'
+}
+
+/** 状态 → 自定义 CSS 类名 */
+function getStatusClass(value: unknown): string {
+  if (typeof value !== 'string') return ''
+  const classMap: Record<string, string> = {
+    '新建立': 'status-new',
+    '审核中': 'status-reviewing',
+    '已发行': 'status-published',
+    '停用': 'status-disabled',
+  }
+  return classMap[value] || ''
+}
 
 function handleSearch() {
   const nonEmpty: Record<string, string> = {}
@@ -299,4 +333,37 @@ function handleSizeChange(size: number) { currentPageSize.value = size; currentP
   &:hover { color: #0891b2; text-decoration: underline; }
 }
 .cell-text { font-size: var(--sc-font-sm); color: var(--sc-text-primary); }
+
+/* ---- Status tags ---- */
+.status-tag {
+  font-weight: 500;
+}
+
+/* 新建立 - 蓝色 */
+.status-new {
+  --el-tag-bg-color: #eff6ff;
+  --el-tag-border-color: #bfdbfe;
+  --el-tag-text-color: #2563eb;
+}
+
+/* 审核中 - 橙色 */
+.status-reviewing {
+  --el-tag-bg-color: #fffbeb;
+  --el-tag-border-color: #fde68a;
+  --el-tag-text-color: #d97706;
+}
+
+/* 已发行 - 绿色 */
+.status-published {
+  --el-tag-bg-color: #f0fdf4;
+  --el-tag-border-color: #bbf7d0;
+  --el-tag-text-color: #16a34a;
+}
+
+/* 停用 - 红色 */
+.status-disabled {
+  --el-tag-bg-color: #fef2f2;
+  --el-tag-border-color: #fecaca;
+  --el-tag-text-color: #dc2626;
+}
 </style>

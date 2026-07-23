@@ -29,9 +29,9 @@ export default {
     number: 'Number',
   },
   status: {
-    draft: 'Draft',
-    review: 'In Review',
+    new: 'New',
+    reviewing: 'In Review',
     published: 'Published',
-    archived: 'Archived',
+    disabled: 'Disabled',
   },
 }

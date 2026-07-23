@@ -32,6 +32,9 @@
           <el-button size="small" :icon="RefreshRight" @click="classification.handleFilterChange({})">
             重置
           </el-button>
+          <el-button type="success" size="small" :icon="Plus" @click="handleAddNew">
+            新增
+          </el-button>
           <el-button size="small" :icon="Download" @click="exportCurrentPage" :disabled="!classification.rows.value.length">
             导出当前页
           </el-button>
@@ -54,7 +57,7 @@
 </template>
 
 <script setup lang="ts">
-import { Location, Search, RefreshRight, Download } from '@element-plus/icons-vue'
+import { Location, Search, RefreshRight, Download, Plus } from '@element-plus/icons-vue'
 import CategoryTree from '@/components/classification/CategoryTree.vue'
 import DataTable from '@/components/classification/DataTable.vue'
 import { useClassification } from '@/composables/useClassification'
@@ -79,6 +82,11 @@ function exportCurrentPage() {
   const cols = classification.columns.value.map(c => ({ label: c.label, prop: c.prop }))
   const filename = `分类数据_${new Date().toISOString().slice(0, 10)}`
   exportToExcel(filename, cols, classification.rows.value as Record<string, unknown>[])
+}
+
+function handleAddNew() {
+  // TODO: 打开新增对话框
+  console.log('新增按钮点击')
 }
 </script>
 
