@@ -86,30 +86,20 @@
       </template>
     </div>
 
-    <!-- 底部工具栏 -->
-    <div class="table-footer" v-if="selectedNode">
-      <div class="footer-left">
-        <el-button type="primary" size="small" :icon="Search" @click="handleSearch">搜索</el-button>
-        <el-button size="small" :icon="RefreshRight" @click="handleReset">重置</el-button>
-      </div>
-      <div class="footer-right">
-        <el-button size="small" :icon="Download" @click="handleExport" :disabled="!rows.length">
-          {{ t('table.export') }}
-        </el-button>
-        <el-pagination
-          v-if="total > 0"
-          v-model:current-page="currentPage"
-          v-model:page-size="currentPageSize"
-          :page-sizes="[10, 25, 50, 100]"
-          :total="total"
-          :background="true"
-          layout="total, sizes, prev, pager, next, jumper"
-          :pager-count="7"
-          size="small"
-          @size-change="handleSizeChange"
-          @current-change="handlePageChange"
-        />
-      </div>
+    <!-- 底部工具栏：只保留分页 -->
+    <div class="table-footer" v-if="selectedNode && total > 0">
+      <el-pagination
+        v-model:current-page="currentPage"
+        v-model:page-size="currentPageSize"
+        :page-sizes="[10, 25, 50, 100]"
+        :total="total"
+        :background="true"
+        layout="total, sizes, prev, pager, next, jumper"
+        :pager-count="7"
+        size="small"
+        @size-change="handleSizeChange"
+        @current-change="handlePageChange"
+      />
     </div>
   </div>
 </template>
@@ -117,9 +107,8 @@
 <script setup lang="ts">
 import { ref, computed, watch, reactive } from 'vue'
 import { useI18n } from 'vue-i18n'
-import { Download, FolderOpened, DocumentRemove, Link, Search, RefreshRight } from '@element-plus/icons-vue'
+import { FolderOpened, DocumentRemove, Link } from '@element-plus/icons-vue'
 import type { ColumnDef, DataRow, ClassTreeNode } from '@/types'
-import { exportToExcel } from '@/utils/exportExcel'
 
 const { t } = useI18n()
 
@@ -183,11 +172,6 @@ function handleReset() {
 
 function handlePageChange(page: number) { currentPage.value = page; emit('page-change', page) }
 function handleSizeChange(size: number) { currentPageSize.value = size; currentPage.value = 1; emit('size-change', size) }
-
-function handleExport() {
-  const exportCols = props.columns.map(c => ({ label: c.label, prop: c.prop }))
-  exportToExcel(`分类数据_${new Date().toISOString().slice(0, 10)}`, exportCols, props.rows as Record<string, unknown>[])
-}
 </script>
 
 <style scoped lang="scss">
@@ -275,8 +259,7 @@ function handleExport() {
 /* ---- 底部工具栏 ---- */
 .table-footer {
   display: flex;
-  align-items: center;
-  justify-content: space-between;
+  justify-content: flex-end;
   padding-top: var(--sc-spacing-md);
   border-top: 1px solid var(--sc-border-light);
   margin-top: var(--sc-spacing-sm);
