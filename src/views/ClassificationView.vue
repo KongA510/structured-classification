@@ -25,6 +25,17 @@
         <div class="breadcrumb-placeholder" v-else>
           <span class="breadcrumb-hint">← 请从左侧选择文件分类</span>
         </div>
+        <div class="header-actions" v-if="classification.currentNode.value">
+          <el-button type="primary" size="small" :icon="Search" @click="classification.handleFilterChange({})">
+            搜索
+          </el-button>
+          <el-button size="small" :icon="RefreshRight" @click="classification.handleFilterChange({})">
+            重置
+          </el-button>
+          <el-button size="small" :icon="Download" @click="exportCurrentPage" :disabled="!classification.rows.value.length">
+            导出当前页
+          </el-button>
+        </div>
       </div>
 
       <DataTable
@@ -43,10 +54,11 @@
 </template>
 
 <script setup lang="ts">
-import { Location } from '@element-plus/icons-vue'
+import { Location, Search, RefreshRight, Download } from '@element-plus/icons-vue'
 import CategoryTree from '@/components/classification/CategoryTree.vue'
 import DataTable from '@/components/classification/DataTable.vue'
 import { useClassification } from '@/composables/useClassification'
+import { exportToExcel } from '@/utils/exportExcel'
 import type { ClassTreeNode } from '@/types'
 
 // ============================================================
@@ -61,6 +73,12 @@ const classification = useClassification()
 
 function onTreeNodeClick(node: ClassTreeNode, descendantIds: string[]) {
   classification.handleNodeClick(node, descendantIds)
+}
+
+function exportCurrentPage() {
+  const cols = classification.columns.value.map(c => ({ label: c.label, prop: c.prop }))
+  const filename = `分类数据_${new Date().toISOString().slice(0, 10)}`
+  exportToExcel(filename, cols, classification.rows.value as Record<string, unknown>[])
 }
 </script>
 
@@ -92,7 +110,14 @@ function onTreeNodeClick(node: ClassTreeNode, descendantIds: string[]) {
 .main-header {
   display: flex;
   align-items: center;
+  justify-content: space-between;
   padding: var(--sc-spacing-md) var(--sc-spacing-md) 0;
+  flex-shrink: 0;
+}
+
+.header-actions {
+  display: flex;
+  gap: var(--sc-spacing-sm);
   flex-shrink: 0;
 }
 
