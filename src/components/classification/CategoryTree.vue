@@ -149,10 +149,11 @@ async function initTree() {
       setCachedTree(showAllNode)
     }
 
-    // 默认展开第一层（显示全部 → 一级分类）
+    // 默认选中"显示全部"并加载全部数据
     await nextTick()
-    if (treeData.value.length > 0) {
-      // 不默认选中，让用户主动点击
+    if (showAllNode) {
+      treeRef.value?.setCurrentKey('__show_all__')
+      handleNodeClick(showAllNode)
     }
   } catch (err) {
     console.error('初始化分类树失败:', err)
