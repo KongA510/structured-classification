@@ -34,7 +34,14 @@
             width="52"
             fixed="left"
             align="center"
-          />
+          >
+            <template #header>
+              <div class="column-header">
+                <span>#</span>
+                <span class="column-search-placeholder"></span>
+              </div>
+            </template>
+          </el-table-column>
 
           <!-- 动态列 -->
           <el-table-column
@@ -313,6 +320,10 @@ function handleExport() {
       }
     }
   }
+}
+
+.column-search-placeholder {
+  height: 24px;
 }
 
 /* ---- 底部工具栏 ---- */
